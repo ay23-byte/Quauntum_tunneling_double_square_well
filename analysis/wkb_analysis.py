@@ -1,22 +1,25 @@
 import sys
 from pathlib import Path
-import csv
 
 import numpy as np
 import matplotlib.pyplot as plt
+import pandas as pd
 
 
 # ============================================================
 # PROJECT PATH
 # ============================================================
 
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[1]
 
-sys.path.insert(0, str(PROJECT_ROOT))
+sys.path.insert(
+    0,
+    str(ROOT)
+)
 
 
 # ============================================================
-# IMPORT PHYSICS MODULES
+# IMPORT PROJECT MODULES
 # ============================================================
 
 from src.grid import create_grid
@@ -28,29 +31,45 @@ from src.wkb import wkb_transmission
 
 
 # ============================================================
-# CREATE OUTPUT DIRECTORIES
-# ============================================================
-
-RESULTS_DIR = PROJECT_ROOT / "results"
-FIGURES_DIR = RESULTS_DIR / "figures"
-
-RESULTS_DIR.mkdir(exist_ok=True)
-FIGURES_DIR.mkdir(exist_ok=True)
-
-
-# ============================================================
-# SIMULATION PARAMETERS
+# PARAMETERS
 # ============================================================
 
 L = 1.0
+
 N = 500
 
-barrier_left = 0.45
-barrier_right = 0.55
+hbar = 1.0
 
-barrier_width = barrier_right - barrier_left
+mass = 1.0
 
-barrier_heights = [20, 50, 100, 150, 200]
+barrier_width = 0.10
+
+V0_values = np.array([
+    20,
+    50,
+    100,
+    150,
+    200
+])
+
+
+# ============================================================
+# CREATE OUTPUT DIRECTORIES
+# ============================================================
+
+results_dir = ROOT / "results"
+
+figures_dir = (
+    results_dir / "figures"
+)
+
+results_dir.mkdir(
+    exist_ok=True
+)
+
+figures_dir.mkdir(
+    exist_ok=True
+)
 
 
 # ============================================================
@@ -62,50 +81,54 @@ x, x_interior, dx = create_grid(
     N=N
 )
 
-M = len(x_interior)
-
 
 # ============================================================
-# SECOND DERIVATIVE MATRIX
+# CREATE DERIVATIVE MATRIX
 # ============================================================
 
 D2 = second_derivative_matrix(
-    M=M,
-    dx=dx
+    len(x_interior),
+    dx
 )
 
 
 # ============================================================
-# STORAGE FOR RESULTS
+# STORAGE
 # ============================================================
 
-results = []
+E1_values = []
+
+E2_values = []
+
+delta_E_values = []
+
+transfer_time_values = []
+
+wkb_values = []
 
 
 # ============================================================
-# WKB COMPARISON
+# BARRIER SWEEP
 # ============================================================
 
-print("=" * 80)
-print("QUANTUM TUNNELING - NUMERICAL vs WKB COMPARISON")
-print("=" * 80)
-
-print()
-
-print(
-    f"{'V0':>8}"
-    f"{'E1':>15}"
-    f"{'Delta E':>15}"
-    f"{'WKB T':>20}"
-)
-
-print("-" * 80)
-
-
-for V0 in barrier_heights:
+for V0 in V0_values:
 
     # --------------------------------------------------------
-    # Create double-well potential
+    # Barrier geometry
+    # --------------------------------------------------------
+
+    barrier_left = (
+        0.5
+        - barrier_width / 2
+    )
+
+    barrier_right = (
+        0.5
+        + barrier_width / 2
+    )
+
+    # --------------------------------------------------------
+    # Potential
     # --------------------------------------------------------
 
     V = double_well_potential(
@@ -117,212 +140,299 @@ for V0 in barrier_heights:
 
     V_interior = V[1:-1]
 
-
     # --------------------------------------------------------
-    # Construct Hamiltonian
+    # Hamiltonian
     # --------------------------------------------------------
 
     H = construct_hamiltonian(
         D2,
-        V_interior
+        V_interior,
+        hbar=hbar,
+        mass=mass
     )
-
 
     # --------------------------------------------------------
     # Solve Schrödinger equation
     # --------------------------------------------------------
 
-    E, psi = solve_schrodinger(H)
-
-
-    # --------------------------------------------------------
-    # Ground-state energy
-    # --------------------------------------------------------
+    E, psi = solve_schrodinger(
+        H,
+        x_interior
+    )
 
     E1 = E[0]
-
-
-    # --------------------------------------------------------
-    # Energy splitting
-    # --------------------------------------------------------
 
     E2 = E[1]
 
     delta_E = E2 - E1
 
+    # --------------------------------------------------------
+    # Tunneling transfer time
+    # --------------------------------------------------------
+
+    transfer_time = (
+        np.pi * hbar / delta_E
+    )
 
     # --------------------------------------------------------
-    # WKB transmission probability
+    # WKB estimate
     # --------------------------------------------------------
 
     T_wkb = wkb_transmission(
         V0=V0,
         E=E1,
         barrier_width=barrier_width,
-        mass=1.0,
-        hbar=1.0
+        mass=mass,
+        hbar=hbar
     )
 
-
     # --------------------------------------------------------
-    # Store results
+    # Store
     # --------------------------------------------------------
 
-    results.append(
-        [
-            V0,
-            E1,
-            E2,
-            delta_E,
-            T_wkb
-        ]
+    E1_values.append(E1)
+
+    E2_values.append(E2)
+
+    delta_E_values.append(delta_E)
+
+    transfer_time_values.append(
+        transfer_time
     )
 
-
-    # --------------------------------------------------------
-    # Print results
-    # --------------------------------------------------------
+    wkb_values.append(
+        T_wkb
+    )
 
     print(
-        f"{V0:8.0f}"
-        f"{E1:15.6f}"
-        f"{delta_E:15.6f}"
-        f"{T_wkb:20.8e}"
+        f"V0={V0:<4} "
+        f"E1={E1:.6f} "
+        f"E2={E2:.6f} "
+        f"ΔE={delta_E:.6f} "
+        f"transfer={transfer_time:.6f} "
+        f"WKB={T_wkb:.6e}"
     )
 
 
-print("-" * 80)
+# ============================================================
+# CREATE DATAFRAME
+# ============================================================
+
+df = pd.DataFrame({
+
+    "V0": V0_values,
+
+    "E1": E1_values,
+
+    "E2": E2_values,
+
+    "delta_E": delta_E_values,
+
+    "transfer_time": transfer_time_values,
+
+    "wkb_transmission": wkb_values
+
+})
 
 
 # ============================================================
-# CONVERT RESULTS TO NUMPY ARRAY
+# SAVE CSV
 # ============================================================
 
-results_array = np.array(results)
-
-V0_values = results_array[:, 0]
-E1_values = results_array[:, 1]
-E2_values = results_array[:, 2]
-delta_E_values = results_array[:, 3]
-wkb_values = results_array[:, 4]
-
-
-# ============================================================
-# SAVE RESULTS TO CSV
-# ============================================================
-
-csv_file = RESULTS_DIR / "wkb_results.csv"
-
-
-with open(
-    csv_file,
-    "w",
-    newline=""
-) as file:
-
-    writer = csv.writer(file)
-
-    # Header
-    writer.writerow(
-        [
-            "V0",
-            "E1",
-            "E2",
-            "delta_E",
-            "WKB_transmission"
-        ]
-    )
-
-    # Data
-    for row in results:
-        writer.writerow(row)
-
-
-print()
-print("CSV results saved to:")
-print(csv_file)
-
-
-# ============================================================
-# PLOT: WKB TRANSMISSION
-# ============================================================
-
-plt.figure(figsize=(8, 5))
-
-plt.semilogy(
-    V0_values,
-    wkb_values,
-    "o-"
+csv_path = (
+    results_dir
+    / "wkb_results.csv"
 )
 
-plt.xlabel("Barrier height V₀")
-plt.ylabel("WKB transmission probability")
-
-plt.title(
-    "WKB Tunneling Probability vs Barrier Height"
+df.to_csv(
+    csv_path,
+    index=False
 )
-
-plt.grid()
-
-wkb_plot = FIGURES_DIR / "wkb_transmission_vs_barrier.png"
-
-plt.savefig(
-    wkb_plot,
-    dpi=300,
-    bbox_inches="tight"
-)
-
-print()
-print("WKB figure saved to:")
-print(wkb_plot)
-
-plt.show()
 
 
 # ============================================================
-# PLOT: ENERGY SPLITTING vs WKB TRANSMISSION
+# FIGURE 1
+# ENERGY SPLITTING
 # ============================================================
 
-plt.figure(figsize=(8, 5))
+plt.figure(
+    figsize=(8, 5)
+)
 
 plt.semilogy(
     V0_values,
     delta_E_values,
-    "o-",
-    label="Numerical ΔE"
+    marker="o"
+)
+
+plt.xlabel(
+    "Barrier height V₀"
+)
+
+plt.ylabel(
+    "Energy splitting ΔE"
+)
+
+plt.title(
+    "Energy Splitting vs Barrier Height"
+)
+
+plt.grid(
+    True,
+    which="both",
+    alpha=0.3
+)
+
+plt.tight_layout()
+
+plt.savefig(
+    figures_dir
+    / "energy_splitting_vs_barrier_wkb.png",
+    dpi=200
+)
+
+plt.close()
+
+
+# ============================================================
+# FIGURE 2
+# TRANSFER TIME
+# ============================================================
+
+plt.figure(
+    figsize=(8, 5)
+)
+
+plt.semilogy(
+    V0_values,
+    transfer_time_values,
+    marker="o"
+)
+
+plt.xlabel(
+    "Barrier height V₀"
+)
+
+plt.ylabel(
+    "Transfer time"
+)
+
+plt.title(
+    "Tunneling Transfer Time vs Barrier Height"
+)
+
+plt.grid(
+    True,
+    which="both",
+    alpha=0.3
+)
+
+plt.tight_layout()
+
+plt.savefig(
+    figures_dir
+    / "transfer_time_vs_barrier_wkb.png",
+    dpi=200
+)
+
+plt.close()
+
+
+# ============================================================
+# FIGURE 3
+# WKB TRANSMISSION
+# ============================================================
+
+plt.figure(
+    figsize=(8, 5)
 )
 
 plt.semilogy(
     V0_values,
     wkb_values,
-    "s--",
-    label="WKB transmission"
+    marker="o"
 )
 
-plt.xlabel("Barrier height V₀")
-plt.ylabel("Value (log scale)")
+plt.xlabel(
+    "Barrier height V₀"
+)
+
+plt.ylabel(
+    "WKB tunneling estimate"
+)
 
 plt.title(
-    "Numerical Energy Splitting vs WKB Transmission"
+    "WKB Tunneling Estimate vs Barrier Height"
+)
+
+plt.grid(
+    True,
+    which="both",
+    alpha=0.3
+)
+
+plt.tight_layout()
+
+plt.savefig(
+    figures_dir
+    / "wkb_transmission_vs_barrier.png",
+    dpi=200
+)
+
+plt.close()
+
+
+# ============================================================
+# FIGURE 4
+# ENERGY LEVELS
+# ============================================================
+
+plt.figure(
+    figsize=(8, 5)
+)
+
+plt.plot(
+    V0_values,
+    E1_values,
+    marker="o",
+    label="E₁"
+)
+
+plt.plot(
+    V0_values,
+    E2_values,
+    marker="o",
+    label="E₂"
+)
+
+plt.xlabel(
+    "Barrier height V₀"
+)
+
+plt.ylabel(
+    "Energy"
+)
+
+plt.title(
+    "Lowest Two Energy Levels vs Barrier Height"
+)
+
+plt.grid(
+    True,
+    alpha=0.3
 )
 
 plt.legend()
 
-plt.grid()
-
-comparison_plot = FIGURES_DIR / "numerical_vs_wkb.png"
+plt.tight_layout()
 
 plt.savefig(
-    comparison_plot,
-    dpi=300,
-    bbox_inches="tight"
+    figures_dir
+    / "energy_levels_vs_barrier.png",
+    dpi=200
 )
 
-print()
-print("Comparison figure saved to:")
-print(comparison_plot)
-
-plt.show()
+plt.close()
 
 
 # ============================================================
@@ -330,24 +440,12 @@ plt.show()
 # ============================================================
 
 print()
-print("=" * 80)
-print("WKB ANALYSIS COMPLETE")
-print("=" * 80)
-
-print()
-print("Generated files:")
 
 print(
-    f"1. {csv_file}"
+    f"Results saved to: {csv_path}"
 )
 
 print(
-    f"2. {wkb_plot}"
+    "Figures saved to:",
+    figures_dir
 )
-
-print(
-    f"3. {comparison_plot}"
-)
-
-print()
-print("All WKB comparison results have been saved successfully.")

@@ -9,15 +9,20 @@ def wkb_transmission(
     hbar=1.0
 ):
     """
-    WKB tunneling probability for a rectangular barrier.
+    Leading exponential WKB tunneling estimate.
 
-        T ≈ exp(-2κa)
+        T ~ exp(-2 kappa a)
 
     where
 
-        κ = sqrt(2m(V0-E)) / hbar
+        kappa = sqrt(2m(V0-E)) / hbar
+
+    This is the exponential WKB factor, not the exact
+    rectangular-barrier transmission coefficient.
     """
 
+    # If particle energy is above the barrier,
+    # the classically forbidden WKB expression does not apply.
     if E >= V0:
         return 1.0
 
@@ -25,8 +30,12 @@ def wkb_transmission(
         2 * mass * (V0 - E)
     ) / hbar
 
-    T = np.exp(
-        -2 * kappa * barrier_width
+    exponent = (
+        -2
+        * kappa
+        * barrier_width
     )
+
+    T = np.exp(exponent)
 
     return T

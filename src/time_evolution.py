@@ -7,17 +7,33 @@ def time_evolve(
     E1,
     E2,
     sign,
-    norm,
     t,
     hbar=1.0
 ):
     """
-    Time evolution using the two lowest energy eigenstates.
+    Time evolution of a localized state constructed from
+    the two lowest energy eigenstates.
 
-        ψ(t) =
-        [ψ1 exp(-iE1t/hbar)
-        + sign ψ2 exp(-iE2t/hbar)]
-        / (√2 × normalization)
+        psi(t) =
+        [psi1 exp(-i E1 t / hbar)
+         + sign psi2 exp(-i E2 t / hbar)] / sqrt(2)
+
+    Parameters
+    ----------
+    psi1, psi2 : ndarray
+        First two normalized eigenstates.
+
+    E1, E2 : float
+        Corresponding energies.
+
+    sign : int
+        +1 or -1 depending on the localized state.
+
+    t : float
+        Time.
+
+    hbar : float
+        Reduced Planck constant.
     """
 
     phase1 = np.exp(
@@ -33,27 +49,72 @@ def time_evolve(
         + sign * psi2 * phase2
     ) / np.sqrt(2)
 
-    psi_t = psi_t / norm
-
     return psi_t
 
 
-def well_probabilities(psi, x):
+def probability_regions(
+    psi,
+    x,
+    barrier_left,
+    barrier_right
+):
     """
-    Calculate probability on the left and right sides.
+    Calculate probability in three physically meaningful regions:
+
+        P_left
+        P_barrier
+        P_right
+
+    such that approximately:
+
+        P_left + P_barrier + P_right = 1
     """
 
-    left_mask = x < 0.5
-    right_mask = x >= 0.5
+    left_mask = x < barrier_left
+
+    barrier_mask = (
+        (x >= barrier_left)
+        &
+        (x <= barrier_right)
+    )
+
+    right_mask = x > barrier_right
 
     P_left = np.trapezoid(
-        np.abs(psi[left_mask])**2,
+        np.abs(psi[left_mask]) ** 2,
         x[left_mask]
     )
 
+    P_barrier = np.trapezoid(
+        np.abs(psi[barrier_mask]) ** 2,
+        x[barrier_mask]
+    )
+
     P_right = np.trapezoid(
-        np.abs(psi[right_mask])**2,
+        np.abs(psi[right_mask]) ** 2,
         x[right_mask]
+    )
+
+    return P_left, P_barrier, P_right
+
+
+def well_probabilities(
+    psi,
+    x,
+    barrier_left=0.45,
+    barrier_right=0.55
+):
+    """
+    Backward-compatible function.
+
+    Returns only the left and right well probabilities.
+    """
+
+    P_left, P_barrier, P_right = probability_regions(
+        psi,
+        x,
+        barrier_left,
+        barrier_right
     )
 
     return P_left, P_right

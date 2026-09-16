@@ -3,7 +3,7 @@ import numpy as np
 
 def normalize(state, x):
     """
-    Continuous normalization:
+    Normalize a continuous wavefunction:
 
         integral |psi(x)|^2 dx = 1
     """
@@ -28,9 +28,9 @@ def create_localized_states(psi1, psi2, x):
         psi_L ~ (psi1 + psi2) / sqrt(2)
         psi_R ~ (psi1 - psi2) / sqrt(2)
 
-    Because eigenvectors from numerical diagonalization can
-    have arbitrary signs, we determine which combination
-    is left/right localized from the probability.
+    Numerical eigenvectors can have arbitrary overall signs,
+    so the probability distribution is used to determine
+    which combination is left- and right-localized.
     """
 
     # Two possible combinations
@@ -42,7 +42,7 @@ def create_localized_states(psi1, psi2, x):
         psi1 - psi2
     ) / np.sqrt(2)
 
-    # Normalize both
+    # Normalize both states
     state_plus, norm_plus = normalize(
         state_plus_raw,
         x
@@ -53,11 +53,11 @@ def create_localized_states(psi1, psi2, x):
         x
     )
 
-    # Split space at the center
+    # Divide the well at the center
     left_mask = x < 0.5
     right_mask = x >= 0.5
 
-    # Probabilities for + combination
+    # Probability of + combination
     P_plus_left = np.trapezoid(
         np.abs(state_plus[left_mask]) ** 2,
         x[left_mask]
@@ -68,7 +68,7 @@ def create_localized_states(psi1, psi2, x):
         x[right_mask]
     )
 
-    # Probabilities for - combination
+    # Probability of - combination
     P_minus_left = np.trapezoid(
         np.abs(state_minus[left_mask]) ** 2,
         x[left_mask]
@@ -79,7 +79,7 @@ def create_localized_states(psi1, psi2, x):
         x[right_mask]
     )
 
-    # Determine which state is left localized
+    # Determine which combination is left-localized
     if P_plus_left > P_plus_right:
 
         left_state = state_plus
@@ -106,7 +106,7 @@ def create_localized_states(psi1, psi2, x):
         "P_minus_left": P_minus_left,
         "P_minus_right": P_minus_right,
         "norm_plus": norm_plus,
-        "norm_minus": norm_minus
+        "norm_minus": norm_minus,
     }
 
 

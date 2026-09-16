@@ -5,3 +5,4 @@ jupyter
 pytest
 imageio
 imageio-ffmpeg
+streamlit

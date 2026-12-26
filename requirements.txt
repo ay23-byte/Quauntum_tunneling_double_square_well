@@ -1,4 +1,4 @@
-numpy
+numpy>=2.0
 scipy
 matplotlib
 jupyter
@@ -6,3 +6,4 @@ pytest
 imageio
 imageio-ffmpeg
 streamlit
+pandas
